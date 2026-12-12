@@ -1,0 +1,238 @@
+> How ParkPulse is put together. Source of truth: [`docs/architecture.md`](https://github.com/Sristi27-sys/parkpulse/blob/main/docs/architecture.md) in the repository.
+
+ParkPulse is a React single-page app talking to a Spring Boot API. The API owns every rule (who
+may park or reserve where), stores every change in PostgreSQL, and pushes each change to all open
+browsers over STOMP. This page explains the moving parts and the two mechanisms the project is
+built around: **real-time updates** and **double-booking protection**.
+
+## Deployment
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        SPA["React SPA<br/>RTK Query cache + Konva map"]
+        Demo["Demo backend<br/>(seed.json + in-browser simulator)"]
+    end
+    Pages["GitHub Pages<br/>static files"]
+    subgraph Render["Render (free web service, Docker)"]
+        API["Spring Boot API<br/>REST /api · STOMP /ws"]
+    end
+    Neon[("Neon<br/>PostgreSQL 16")]
+
+    Pages -- "HTML / JS" --> SPA
+    SPA -- "REST (JSON)" --> API
+    API -- "STOMP over WebSocket" --> SPA
+    API -- "JDBC (sslmode=require), Hikari pool of 5" --> Neon
+    SPA -. "API asleep? fall back" .-> Demo
+```
+
+| Part | Where | Notes |
+|---|---|---|
+| Frontend | GitHub Pages | Built and deployed by `.github/workflows/frontend.yml` on `main`. Hash routing, so deep links work without server rewrites. |
+| API | Render free plan | Built from `backend/Dockerfile` (`render.yaml`). Sleeps after 15 minutes idle and takes about a minute to wake. |
+| Database | Neon free tier | Schema and seed data are created by Flyway on first start. |
+
+## Inside the API
+
+```mermaid
+flowchart TB
+    subgraph Web["Controllers (/api)"]
+        GC[GarageController]
+        RC[ReservationController]
+        AC[AnalyticsController]
+        SC[SimulatorController]
+    end
+    subgraph Services
+        GS[GarageService]
+        RS[ReservationService]
+        OS[OccupancyService]
+        AS[AnalyticsService]
+        Sim["SimulatorService + SimulatorEngine<br/>@Scheduled, 250 ms ticks"]
+        Exp["ReservationExpiryJob<br/>@Scheduled, 15 s"]
+        Rec["SpaceStatusRecorder<br/>the only place a status changes"]
+    end
+    subgraph Bus["Event bus: SpaceEventPublisher"]
+        Mem["InMemorySpaceEventPublisher<br/>(default)"]
+        Kafka["KafkaSpaceEventPublisher<br/>(profile kafka) → topic space-events"]
+    end
+    Relay["StompSpaceEventRelay<br/>+ SummaryBroadcaster (≤ 1/s)"]
+    Broker["STOMP simple broker /topic"]
+    Repo[(JPA repositories → PostgreSQL)]
+
+    RC --> RS
+    SC --> Sim
+    GC --> GS
+    AC --> AS
+    Sim --> OS
+    Sim --> RS
+    Exp --> RS
+    RS --> Rec
+    OS --> Rec
+    Rec --> Repo
+    Rec --> Mem
+    Rec --> Kafka
+    Mem -- "after commit" --> Relay
+    Kafka -- "@KafkaListener" --> Relay
+    Relay --> Broker
+```
+
+- **Controller → service → repository**, with constructor injection throughout.
+- **One place changes a space's status:** `SpaceStatusRecorder`. Reservations, the simulator and the
+  expiry job all go through it. It records an `occupancy_event` when a car physically arrives or
+  leaves, and publishes a `SpaceEvent`.
+- **The event bus is the one interface with two implementations**, because it hides a real
+  deployment choice:
+  - `InMemorySpaceEventPublisher`, the default, runs on the single free Render instance.
+  - `KafkaSpaceEventPublisher` (profile `kafka`) sends to the `space-events` topic, keyed by space
+    id so each space's events stay in order. Each API instance consumes with its own group, so it
+    can relay every event to its own WebSocket clients.
+
+## Real-time flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Sim as Simulator (or a reservation)
+    participant Svc as Service + SpaceStatusRecorder
+    participant DB as PostgreSQL
+    participant Bus as SpaceEventPublisher
+    participant Relay as StompSpaceEventRelay
+    participant B as Browser (useLiveSpaces)
+
+    Sim->>Svc: carArrived(spaceId)
+    Svc->>DB: UPDATE space SET status, version = version + 1 (flushed at once)
+    Svc->>DB: INSERT occupancy_event (ARRIVED)
+    Svc->>Bus: publish(SpaceEvent)
+    Note over Svc,DB: transaction commits
+    Bus->>Relay: delivered only after commit
+    Relay->>B: /topic/levels/{levelId}/spaces {spaceId, code, status, at}
+    B->>B: updateQueryData('getSpaces') patches one space
+    Note over B: React.memo: only that Konva shape re-renders
+    Relay-->>B: /topic/garages/{id}/summary (throttled, at most once per second)
+```
+
+The browser keeps **one** STOMP client with 10 s heartbeats. On a drop it reconnects with
+exponential backoff (1 s up to 30 s) and re-subscribes every topic that still has listeners,
+because STOMP subscriptions do not survive a reconnect.
+
+## Double-booking protection
+
+Each `space` row has a `version` column mapped with `@Version`. A reservation reads the space,
+checks it is `FREE`, and flips it to `RESERVED`. The update is flushed straight away, before the
+reservation row is written:
+
+```mermaid
+sequenceDiagram
+    participant A as Driver A
+    participant B as Driver B
+    participant API
+    participant DB as PostgreSQL
+
+    A->>API: POST /api/reservations {spaceId: 7}
+    B->>API: POST /api/reservations {spaceId: 7}
+    API->>DB: A reads space 7 (FREE, version 3)
+    API->>DB: B reads space 7 (FREE, version 3)
+    API->>DB: A: UPDATE ... WHERE id = 7 AND version = 3  → 1 row
+    API->>DB: B: UPDATE ... WHERE id = 7 AND version = 3  → waits for A's row lock
+    Note over API,DB: A commits (version 4)
+    DB-->>API: B: 0 rows updated → OptimisticLockingFailureException
+    API-->>A: 201 Created
+    API-->>B: 409 Conflict (ProblemDetail)
+```
+
+A request that arrives after A commits simply sees `RESERVED` and also gets 409. A partial unique
+index (`one ACTIVE reservation per space`) backs this up in the database. `DoubleBookingIT` fires 20
+parallel HTTP requests at one space and asserts that exactly one returns 201.
+
+The simulator follows the same rules. It only parks random cars in `FREE` spaces. A `RESERVED`
+space is only taken when its reserved car arrives, which marks the reservation `FULFILLED`. That
+car needs at least 5 minutes to drive there, so a new reservation stays visibly reserved. The
+expiry job frees spaces whose reservation passed `expires_at`.
+
+In the browser, the reserve dialog watches its space live. If another car takes it while you
+type, the dialog says so at once and offers the nearest free space, keeping the form filled in.
+
+## Demo mode
+
+The free API sleeps, but the GitHub Pages link must always work.
+
+```mermaid
+stateDiagram-v2
+    [*] --> checking
+    checking --> live: GET /api/actuator/health answers UP within 3 s
+    checking --> demo: timeout or error
+    demo --> demo: retry every 20 s
+    demo --> live: health answers UP (no page reload)
+    live --> live: WebSocket drops, then reconnects with backoff
+```
+
+In demo mode RTK Query's base query sends every request to `DemoBackend` instead of `fetch`. It is
+seeded from `src/demo/seed.json` (the same layout as the Flyway seed), runs the same weighting as
+the server's simulator, keeps reservations in memory with the same rules, and emits the same
+`{spaceId, code, status, at}` events. When the API answers, the app resets the RTK Query cache,
+connects STOMP and carries on with live data. A banner and the header badge always show which mode
+is active.
+
+## Data model
+
+```mermaid
+erDiagram
+    GARAGE ||--o{ LEVEL : has
+    LEVEL ||--o{ SPACE : has
+    SPACE ||--o{ RESERVATION : "is held by"
+    SPACE ||--o{ OCCUPANCY_EVENT : records
+
+    GARAGE {
+        bigint id PK
+        varchar name
+        varchar city
+    }
+    LEVEL {
+        bigint id PK
+        bigint garage_id FK
+        varchar name
+        int floor_number
+        int width
+        int height
+    }
+    SPACE {
+        bigint id PK
+        bigint level_id FK
+        varchar code UK
+        int x
+        int y
+        int w
+        int h
+        varchar status
+        varchar type
+        timestamptz status_changed_at
+        bigint version
+    }
+    RESERVATION {
+        bigint id PK
+        bigint space_id FK
+        varchar driver_name
+        varchar plate
+        timestamptz starts_at
+        timestamptz expires_at
+        varchar status
+    }
+    OCCUPANCY_EVENT {
+        bigint id PK
+        bigint space_id FK
+        varchar type
+        timestamptz occurred_at
+    }
+```
+
+Migrations live in `backend/src/main/resources/db/migration`:
+
+- `V1__init.sql` creates the schema.
+- `V2__seed.sql` adds Central Plaza, Noida: 2 levels × 60 spaces in four rows with two driving
+  lanes, accessible and EV spaces.
+- `V3__occupancy_history.sql` adds a week of deterministic history so the analytics page has data
+  on a fresh deployment.
+
+**Analytics** replays `occupancy_event`. Occupancy at the start of the day comes from each space's
+latest event before midnight. Each hour's value is time-weighted: 30 minutes at 40 cars and 30
+minutes at 60 cars on 100 spaces is 50%.
