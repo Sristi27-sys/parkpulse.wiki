@@ -19,11 +19,20 @@ demo data while it wakes (about a minute), then switches to live data by itself.
 
 | | |
 |---|---|
-| Frontend | React 19, TypeScript (strict), Vite, Redux Toolkit + RTK Query, Material UI, react-konva, Recharts |
+| Frontend | React 19, TypeScript (strict), Vite, Redux Toolkit + RTK Query, Material UI, react-konva, Recharts, Leaflet |
 | Real-time | STOMP over native WebSocket at `/ws`, a topic per level, throttled garage summary |
 | Backend | Java 21, Spring Boot 3.5, Spring Data JPA, Flyway, springdoc-openapi |
 | Double booking | `@Version` optimistic locking, 409 ProblemDetail; proven by a 20-thread integration test |
 | Event bus | `SpaceEventPublisher`: in-memory (default) or Kafka (`kafka` profile) |
+| Accounts | Optional sign-in (JWT, BCrypt), guests book by plate; an admin role; rate-limited writes |
+| Bookings | Now or up to 7 days ahead (PostgreSQL exclusion constraint), moved if the space is taken |
+| Payments | Rates per garage and space type, simulated checkout, GST receipts, refunds on cancel |
+| Check-in | A QR pass per booking, scanned with the phone camera |
+| Alerts | Hold started / ending / expired / moved over a per-user STOMP queue; watch a taken space |
+| Garages | Three garages on an OpenStreetMap (Leaflet); admin stats and rates |
+| Insight | EV charging sessions and a 12-hour occupancy forecast |
+| Testing | JUnit, Testcontainers, Vitest, and Playwright end to end before every deploy |
+| App | Installable PWA that opens offline in demo mode |
 | Hosting | GitHub Pages · Render (Docker) · Neon PostgreSQL, all free tiers |
 
 Source: [github.com/Sristi27-sys/parkpulse](https://github.com/Sristi27-sys/parkpulse) ·

@@ -55,7 +55,12 @@ cd frontend && npm ci && npm run dev    # http://localhost:5173/parkpulse/
 ```bash
 cd backend && ./mvnw verify
 cd frontend && npm run lint && npm run format:check && npm test
+cd frontend && npx playwright install chromium && npm run test:e2e   # end-to-end, demo mode
 ```
+
+- **End to end**: `frontend/e2e` holds Playwright tests. They build the site without an API URL
+  (demo mode, so no backend is needed), serve it with `vite preview` on port 4173 and drive
+  Chromium. CI runs them before every deploy and keeps the report when they fail.
 
 - **Backend**: `*Test` classes are unit and `@WebMvcTest` tests (surefire, no database). `*IT`
   classes are integration tests (failsafe) against PostgreSQL. They start a `postgres:16-alpine`

@@ -41,6 +41,8 @@ flowchart TB
         RC[ReservationController]
         AC[AnalyticsController]
         SC[SimulatorController]
+        AuC["AuthController<br/>+ NotificationController"]
+        AdC["AdminController<br/>(ADMIN role)"]
     end
     subgraph Services
         GS[GarageService]
@@ -48,7 +50,8 @@ flowchart TB
         OS[OccupancyService]
         AS[AnalyticsService]
         Sim["SimulatorService + SimulatorEngine<br/>@Scheduled, 250 ms ticks"]
-        Exp["ReservationExpiryJob<br/>@Scheduled, 15 s"]
+        Exp["ReservationExpiryJob<br/>@Scheduled, 15 s: hold, warn, expire"]
+        Alerts["ReservationAlerts → NotificationService<br/>inbox + /user/queue/notifications"]
         Rec["SpaceStatusRecorder<br/>the only place a status changes"]
     end
     subgraph Bus["Event bus: SpaceEventPublisher"]
@@ -61,6 +64,8 @@ flowchart TB
 
     RC --> RS
     SC --> Sim
+    Exp --> Alerts
+    Alerts --> Broker
     GC --> GS
     AC --> AS
     Sim --> OS
@@ -77,6 +82,11 @@ flowchart TB
 ```
 
 - **Controller → service → repository**, with constructor injection throughout.
+- **Security:** Spring Security as an OAuth2 resource server for its own HS256 JWTs. Signing in is
+  optional; `/api/admin/**` and changing the simulator need the ADMIN role, a few endpoints need any
+  signed-in user, and the rest stay open to guests. A STOMP CONNECT may carry the same bearer token,
+  which ties the session to the user so `/user/queue/notifications` reaches them; clients may only
+  subscribe to the public topics and their own queue. Writes are rate limited per client address.
 - **One place changes a space's status:** `SpaceStatusRecorder`. Reservations, the simulator and the
   expiry job all go through it. It records an `occupancy_event` when a car physically arrives or
   leaves, and publishes a `SpaceEvent`.
@@ -181,11 +191,39 @@ erDiagram
     LEVEL ||--o{ SPACE : has
     SPACE ||--o{ RESERVATION : "is held by"
     SPACE ||--o{ OCCUPANCY_EVENT : records
+    GARAGE ||--o{ PARKING_RATE : charges
+    APP_USER ||--o{ RESERVATION : books
+    APP_USER ||--o{ NOTIFICATION : receives
 
     GARAGE {
         bigint id PK
         varchar name
         varchar city
+        varchar address
+        double latitude
+        double longitude
+    }
+    PARKING_RATE {
+        bigint garage_id PK
+        varchar space_type PK
+        int paise_per_hour
+    }
+    APP_USER {
+        bigint id PK
+        varchar email UK
+        varchar display_name
+        varchar password_hash
+        varchar role
+    }
+    NOTIFICATION {
+        bigint id PK
+        bigint user_id FK
+        varchar kind
+        varchar title
+        varchar body
+        bigint reservation_id FK
+        timestamptz created_at
+        timestamptz read_at
     }
     LEVEL {
         bigint id PK
@@ -216,6 +254,12 @@ erDiagram
         timestamptz starts_at
         timestamptz expires_at
         varchar status
+        bigint user_id FK
+        varchar moved_from_code
+        int amount_paise
+        varchar payment_status
+        varchar receipt_number UK
+        varchar check_in_code UK
     }
     OCCUPANCY_EVENT {
         bigint id PK
@@ -232,6 +276,18 @@ Migrations live in `backend/src/main/resources/db/migration`:
   lanes, accessible and EV spaces.
 - `V3__occupancy_history.sql` adds a week of deterministic history so the analytics page has data
   on a fresh deployment.
+- `V4__users.sql` adds accounts and links reservations to them.
+- `V5__scheduled_bookings.sql` adds booking ahead: an exclusion constraint (btree_gist) on each
+  space's `[starts_at, expires_at)` slots for SCHEDULED and ACTIVE bookings.
+- `V6__pricing.sql` adds rates and the booking's price, payment and receipt.
+- `V7__check_in_codes.sql` gives every booking a unique pass code.
+- `V8__notifications.sql` adds the alert inbox.
+- `V9__more_garages.sql` adds Cyber Hub (Gurugram) and Connaught Place (New Delhi), each garage's
+  location, their rates and a week of history.
+
+**Forecast:** for each coming hour, the average occupancy at that hour over the last 7 days (their
+low and high give the range), shifted by how far today differs from the usual right now; the
+shift fades by 0.7 per hour ahead. Past days are cached until the garage's midnight.
 
 **Analytics** replays `occupancy_event`. Occupancy at the start of the day comes from each space's
 latest event before midnight. Each hour's value is time-weighted: 30 minutes at 40 cars and 30
