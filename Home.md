@@ -27,9 +27,10 @@ pass, then the garage map, EV chargers, the forecast, an admin's takings by mont
 
 | | |
 |---|---|
-| Frontend | React 19, TypeScript (strict), Vite, Redux Toolkit + RTK Query, Material UI, react-konva, Recharts, Leaflet |
-| Real-time | STOMP over native WebSocket at `/ws`, a topic per level, throttled garage summary |
-| Backend | Java 21, Spring Boot 3.5, Spring Data JPA, Flyway, springdoc-openapi |
+| Frontend | React 19, TypeScript (strict), Vite 8, Redux Toolkit + RTK Query, Material UI 9, react-konva, Recharts, Leaflet, React Router |
+| Real-time | STOMP over native WebSocket at `/ws`, a topic per level, throttled garage summary; Web Push (VAPID, RFC 8291) for alerts with the app closed |
+| In the browser | Tesseract.js plate scan (self-hosted), QR passes read with the `BarcodeDetector` API, an installable PWA that opens offline in demo mode |
+| Backend | Java 21, Spring Boot 3.5 (Web, WebSocket, Data JPA, Validation, Actuator, Security with JWT, Mail), Flyway, springdoc-openapi |
 | Double booking | `@Version` optimistic locking, 409 ProblemDetail; proven by a 20-thread integration test |
 | Event bus | `SpaceEventPublisher`: in-memory (default) or Kafka (`kafka` profile) |
 | Accounts | Optional sign-in (JWT, BCrypt), guests book by plate; an admin role; rate-limited writes |
@@ -39,9 +40,8 @@ pass, then the garage map, EV chargers, the forecast, an admin's takings by mont
 | Alerts | Hold started / ending / expired / moved over a per-user STOMP queue and Web Push (even with the app closed); watch a taken space |
 | Garages | Three garages on an OpenStreetMap (Leaflet); admin stats, takings by month, busiest hours, rates and an activity log |
 | Insight | EV charging sessions and a 12-hour occupancy forecast |
-| Operations | Prometheus metrics, OpenTelemetry traces, scheduled jobs run by one API copy at a time, a k6 load test in CI |
+| Operations | Micrometer with Prometheus metrics, OpenTelemetry traces (OTLP export), scheduled jobs run by one API copy at a time, a k6 load test in CI |
 | Testing | 390 tests: 215 backend (133 JUnit unit and controller, 82 Testcontainers integration), 152 Vitest, 23 Playwright end to end with axe-core accessibility; plus Lighthouse budgets before every website deploy |
-| App | Installable PWA that opens offline in demo mode |
 | Hosting | GitHub Pages · Render (Docker) · Neon PostgreSQL, all free tiers |
 
 ## What I'd do next
