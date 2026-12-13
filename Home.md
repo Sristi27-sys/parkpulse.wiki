@@ -5,7 +5,10 @@ two people reserving the same space at the same moment can never both succeed.
 **▶ [Live demo](https://sristi27-sys.github.io/parkpulse/)**: the free API sleeps when idle. The app shows
 demo data while it wakes (about a minute), then switches to live data by itself.
 
-![Live map](https://raw.githubusercontent.com/Sristi27-sys/parkpulse/main/docs/screenshots/live-map.png)
+![ParkPulse demo: the live floor map updating, reserving and paying for a space, the QR pass, the garage map, EV chargers, the 12-hour forecast, an admin's takings by month and dark mode](https://raw.githubusercontent.com/Sristi27-sys/parkpulse/main/docs/screenshots/demo.gif)
+
+*A 40-second tour, recorded against the real API: reserve a free space, pay through the simulated checkout, open the QR
+pass, then the garage map, EV chargers, the forecast, an admin's takings by month and dark mode.*
 
 ## Guides
 
@@ -29,7 +32,7 @@ demo data while it wakes (about a minute), then switches to live data by itself.
 | Payments | Rates per garage and space type, simulated checkout, GST receipts, refunds on cancel |
 | Check-in | A QR pass per booking, scanned with the phone camera |
 | Alerts | Hold started / ending / expired / moved over a per-user STOMP queue; watch a taken space |
-| Garages | Three garages on an OpenStreetMap (Leaflet); admin stats and rates |
+| Garages | Three garages on an OpenStreetMap (Leaflet); admin stats, takings by month and rates |
 | Insight | EV charging sessions and a 12-hour occupancy forecast |
 | Testing | JUnit, Testcontainers, Vitest, and Playwright end to end before every deploy |
 | App | Installable PWA that opens offline in demo mode |
