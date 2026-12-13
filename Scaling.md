@@ -80,3 +80,12 @@ DURATION=5m k6 run loadtest/parkpulse.js   # one copy on :8080, a longer steady 
 A local check with two copies on a laptop (a Node script doing the same race and 2,700 reads, 30 at a
 time) gave one winner and 19 rejections in each of three races, and reads at p50 82 ms and
 p95 241 ms. Stopping the leading copy moved the scheduled jobs to the other copy in about 2 seconds.
+
+## What I'd do next
+
+*From the [README](https://github.com/Sristi27-sys/parkpulse#what-id-do-next).*
+
+- Ingest real sensor data over MQTT, with Kafka as the backbone
+- Real charger telemetry (OCPP) instead of simulated EV sessions
+- A real payment gateway (in test mode) behind the checkout
+- Sign-in with an identity provider (OIDC) next to email and password
