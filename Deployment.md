@@ -153,3 +153,12 @@ cd frontend && npm ci && npm run dev
 ```
 
 See the [README](https://github.com/Sristi27-sys/parkpulse/blob/main/README.md#run-locally) for running without Docker.
+
+## What I'd do next
+
+*From the [README](https://github.com/Sristi27-sys/parkpulse#what-id-do-next).*
+
+- Ingest real sensor data over MQTT, with Kafka as the backbone
+- Real charger telemetry (OCPP) instead of simulated EV sessions
+- A real payment gateway (in test mode) behind the checkout
+- Sign-in with an identity provider (OIDC) next to email and password
