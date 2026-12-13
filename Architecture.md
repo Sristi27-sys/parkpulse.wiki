@@ -337,3 +337,12 @@ shift fades by 0.7 per hour ahead. Past days are cached until the garage's midni
 **Analytics** replays `occupancy_event`. Occupancy at the start of the day comes from each space's
 latest event before midnight. Each hour's value is time-weighted: 30 minutes at 40 cars and 30
 minutes at 60 cars on 100 spaces is 50%.
+
+## What I'd do next
+
+*From the [README](https://github.com/Sristi27-sys/parkpulse#what-id-do-next).*
+
+- Ingest real sensor data over MQTT, with Kafka as the backbone
+- Real charger telemetry (OCPP) instead of simulated EV sessions
+- A real payment gateway (in test mode) behind the checkout
+- Sign-in with an identity provider (OIDC) next to email and password
