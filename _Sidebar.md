@@ -3,6 +3,8 @@
 - [[Home]]
 - [[Architecture]]
 - [[Deployment]]
+- [[Monitoring]]
+- [[Scaling]]
 - [[Development]]
 
 ---

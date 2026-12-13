@@ -51,7 +51,7 @@ flowchart TB
         AS[AnalyticsService]
         Sim["SimulatorService + SimulatorEngine<br/>@Scheduled, 250 ms ticks"]
         Exp["ReservationExpiryJob<br/>@Scheduled, 15 s: hold, warn, expire"]
-        Alerts["ReservationAlerts → NotificationService<br/>inbox + /user/queue/notifications"]
+        Alerts["ReservationAlerts → NotificationService<br/>inbox + /user/queue/notifications + Web Push"]
         Rec["SpaceStatusRecorder<br/>the only place a status changes"]
     end
     subgraph Bus["Event bus: SpaceEventPublisher"]
@@ -284,6 +284,51 @@ Migrations live in `backend/src/main/resources/db/migration`:
 - `V8__notifications.sql` adds the alert inbox.
 - `V9__more_garages.sql` adds Cyber Hub (Gurugram) and Connaught Place (New Delhi), each garage's
   location, their rates and a week of history.
+- `V10__web_push.sql` adds the server's VAPID key pair and each device's push subscription.
+- `V11__demand_pricing.sql` adds each garage's demand pricing tiers, with CHECK constraints that
+  keep them in order.
+- `V12__admin_activity.sql` adds the admin activity log: who changed rates, demand pricing or the
+  simulator, in the same transaction as the change.
+- `V13__monthly_passes.sql` adds monthly passes (one per garage, plate and month) and each garage's
+  pass price, and allows PASS as a booking's payment method.
+- `V14__simulator_settings.sql` adds one shared row of simulator settings, so an admin change on
+  any API copy reaches the copy that runs the simulator.
+
+**Several API copies:** `JobLeader` holds a PostgreSQL advisory lock on its own connection, and
+only the copy holding it runs the reservation expiry job and the simulator. Another copy takes
+over at its next check if the leader stops. See [scaling.md](Scaling).
+
+**Number-plate scan:** the camera frame inside the on-screen guide box (or a photo) is turned grey
+and split into ink and background with Otsu's threshold, inverted when the text is light (green EV
+and black plates), then read by Tesseract (LSTM, SIMD build) in a Web Worker, first as a single
+line and then as sparse text. `parsePlate` tries every stretch of the result against the standard
+(XX 00 XX 0000) and Bharat (00 BH 0000 XX) layouts, fixing letters and digits by position, and
+prefers a known state code, then the longest reading, then the fewest fixes. The worker, core and
+English model are copied into `ocr/` at build time (vite.config.ts), so no CDN is involved.
+
+**Monthly passes:** pricing a booking also looks up a pass for the car's normalised plate, the
+garage and the calendar month (garage time) the booking starts in. A covered booking costs nothing
+and is marked paid by PASS when it is made, so it never shows a Pay button. Takings count pass
+sales separately from bookings, and leave covered (zero-price) bookings out of the paid count.
+
+**Busiest hours:** the admin heatmap averages each weekday hour over the past weeks, using only the
+days that have sensor events, so a new garage does not look empty. Past days do not change, so the
+result is cached per garage until midnight. The CSV export leaves out driver names and plates, and
+prefixes a cell that starts with `=`, `+`, `-` or `@` so spreadsheets do not run it as a formula.
+
+**Demand pricing:** quotes and bookings share one path, `ReservationService.priceOf`: the base rate
+for the kind of space, moved by the tier the garage is in when the booking starts. For "now" that is
+the share of spaces occupied or reserved; for a later slot it is the forecast for that hour (the
+same forecast the Forecast page shows, up to 8 days ahead). The price is fixed when the booking is
+made.
+
+**Web Push:** after an alert's transaction commits, `PushService` delivers it to each of the user's
+devices on virtual threads. The message is encrypted for that browser (RFC 8291: ECDH with its key,
+HKDF with its auth secret, AES-128-GCM) and carries a VAPID JWT (ES256) signed with the server key,
+which is created once and kept in `push_vapid_key`. Browsers supply the endpoint URL, so the API only
+posts to known push services (Google, Mozilla, Microsoft, Apple); a 404 or 410 deletes the
+subscription. "Ends soon" alerts are sent urgent with a 3-minute TTL, so an offline phone never
+shows a stale warning.
 
 **Forecast:** for each coming hour, the average occupancy at that hour over the last 7 days (their
 low and high give the range), shifted by how far today differs from the usual right now; the

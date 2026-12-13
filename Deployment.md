@@ -68,6 +68,26 @@ garage, levels and spaces (`V2`), and a week of history for the analytics page (
    it the API still starts, but every restart signs everyone out. Without `ADMIN_PASSWORD` there
    is no admin account, so nobody can change the live simulator (the demo one still works).
    Changing `ADMIN_PASSWORD` and redeploying resets the admin's password.
+
+   **Optional: email receipts.** Leave these empty and receipts stay on screen. To email them,
+   set all five from an SMTP provider (for example Brevo, Mailgun, SendGrid or a Gmail app
+   password):
+
+   | Key | Value |
+   |---|---|
+   | `MAIL_FROM` | the sender, e.g. `ParkPulse <receipts@your-domain>`; the provider must allow it |
+   | `SPRING_MAIL_HOST` | the provider's SMTP host, e.g. `smtp-relay.brevo.com` |
+   | `SPRING_MAIL_PORT` | `587` (STARTTLS); try `2525` if the provider offers it and 587 times out |
+   | `SPRING_MAIL_USERNAME` | the SMTP login |
+   | `SPRING_MAIL_PASSWORD` | the SMTP password or key |
+
+   A signed-in driver then gets an email after paying for a booking or buying a monthly pass.
+   Guests have no email address, so they only see the receipt on screen. Mail is sent after the
+   payment has committed, on a background thread with 10-second timeouts, so a slow or failing
+   mail server never delays or undoes a payment; failures are logged as
+   `Could not email a receipt`. At startup the log says `Email receipts are off` while they are
+   not configured. Some hosts block outgoing SMTP on free plans; if every send times out, use the
+   provider's alternative port or an upgraded plan.
 4. Click **Apply**. The first build takes 5–10 minutes (Maven build, then the JRE image). Render
    marks the deploy as live when `GET /api/actuator/health` returns `UP`.
 5. Copy the service URL, for example `https://parkpulse-api.onrender.com`. Render adds a suffix if

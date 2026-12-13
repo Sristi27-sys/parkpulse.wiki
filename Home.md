@@ -15,7 +15,9 @@ pass, then the garage map, EV chargers, the forecast, an admin's takings by mont
 | Page | What's in it |
 |---|---|
 | [[Architecture]] | Deployment, API layers, the real-time event sequence, the double-booking race, demo mode, data model |
-| [[Deployment]] | Neon, Render and GitHub Pages step by step, repository variables, troubleshooting |
+| [[Deployment]] | Neon, Render and GitHub Pages step by step, repository variables, optional email receipts, troubleshooting |
+| [[Monitoring]] | Prometheus metrics, OpenTelemetry traces, and a local Prometheus, Grafana and Jaeger setup |
+| [[Scaling]] | Running several API copies, which jobs run once, and the k6 load test |
 | [[Development]] | Repository layout, running and testing locally, conventions, where to start reading |
 
 ## At a glance
@@ -29,12 +31,13 @@ pass, then the garage map, EV chargers, the forecast, an admin's takings by mont
 | Event bus | `SpaceEventPublisher`: in-memory (default) or Kafka (`kafka` profile) |
 | Accounts | Optional sign-in (JWT, BCrypt), guests book by plate; an admin role; rate-limited writes |
 | Bookings | Now or up to 7 days ahead (PostgreSQL exclusion constraint), moved if the space is taken |
-| Payments | Rates per garage and space type, simulated checkout, GST receipts, refunds on cancel |
-| Check-in | A QR pass per booking, scanned with the phone camera |
-| Alerts | Hold started / ending / expired / moved over a per-user STOMP queue; watch a taken space |
-| Garages | Three garages on an OpenStreetMap (Leaflet); admin stats, takings by month and rates |
+| Payments | Rates per garage and space type, demand pricing, monthly passes, simulated checkout, GST receipts (optionally by email), refunds on cancel |
+| Check-in | A QR pass per booking scanned with the phone camera, number-plate scan in the browser, a route from the entrance to the space |
+| Alerts | Hold started / ending / expired / moved over a per-user STOMP queue and Web Push (even with the app closed); watch a taken space |
+| Garages | Three garages on an OpenStreetMap (Leaflet); admin stats, takings by month, busiest hours, rates and an activity log |
 | Insight | EV charging sessions and a 12-hour occupancy forecast |
-| Testing | JUnit, Testcontainers, Vitest, and Playwright end to end before every deploy |
+| Operations | Prometheus metrics, OpenTelemetry traces, scheduled jobs run by one API copy at a time, a k6 load test in CI |
+| Testing | JUnit, Testcontainers, Vitest, Playwright end to end, axe-core accessibility and Lighthouse budgets before every deploy |
 | App | Installable PWA that opens offline in demo mode |
 | Hosting | GitHub Pages · Render (Docker) · Neon PostgreSQL, all free tiers |
 
