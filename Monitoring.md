@@ -48,3 +48,12 @@ heap and database connections. Its files are in [monitoring/](https://github.com
 For the hosted API on Render, point a hosted Prometheus or Grafana Agent at
 `https://<service>.onrender.com/api/actuator/prometheus` with the `metrics` user and the password
 set in the Render dashboard.
+
+## What I'd do next
+
+*From the [README](https://github.com/Sristi27-sys/parkpulse#what-id-do-next).*
+
+- Ingest real sensor data over MQTT, with Kafka as the backbone
+- Real charger telemetry (OCPP) instead of simulated EV sessions
+- A real payment gateway (in test mode) behind the checkout
+- Sign-in with an identity provider (OIDC) next to email and password
