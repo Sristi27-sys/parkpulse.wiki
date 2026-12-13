@@ -37,7 +37,7 @@ pass, then the garage map, EV chargers, the forecast, an admin's takings by mont
 | Garages | Three garages on an OpenStreetMap (Leaflet); admin stats, takings by month, busiest hours, rates and an activity log |
 | Insight | EV charging sessions and a 12-hour occupancy forecast |
 | Operations | Prometheus metrics, OpenTelemetry traces, scheduled jobs run by one API copy at a time, a k6 load test in CI |
-| Testing | JUnit, Testcontainers, Vitest, Playwright end to end, axe-core accessibility and Lighthouse budgets before every deploy |
+| Testing | 389 tests: 215 backend (133 JUnit unit and controller, 82 Testcontainers integration), 151 Vitest, 23 Playwright end to end with axe-core accessibility; plus Lighthouse budgets before every deploy |
 | App | Installable PWA that opens offline in demo mode |
 | Hosting | GitHub Pages · Render (Docker) · Neon PostgreSQL, all free tiers |
 
