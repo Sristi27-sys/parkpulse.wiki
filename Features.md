@@ -82,3 +82,10 @@
 | ![Live floor map with free, occupied and reserved counts and a garage picker](https://raw.githubusercontent.com/Sristi27-sys/parkpulse/main/docs/screenshots/live-map.png) | ![Three garages on an OpenStreetMap map, each with free spaces, rates and a forecast hint](https://raw.githubusercontent.com/Sristi27-sys/parkpulse/main/docs/screenshots/garages.png) |
 | **Analytics and forecast** | **Mobile, dark mode** |
 | ![Yesterday's occupancy by hour per level, and the next 12 hours forecast with a likely range](https://raw.githubusercontent.com/Sristi27-sys/parkpulse/main/docs/screenshots/analytics.png) | ![The live map on a phone in dark mode](https://raw.githubusercontent.com/Sristi27-sys/parkpulse/main/docs/screenshots/mobile-dark.png) |
+
+## What I'd do next
+
+- Ingest real sensor data over MQTT, with Kafka as the backbone
+- Real charger telemetry (OCPP) instead of simulated EV sessions
+- A real payment gateway (in test mode) behind the checkout
+- Sign-in with an identity provider (OIDC) next to email and password
