@@ -14,11 +14,14 @@ pass, then the garage map, EV chargers, the forecast, an admin's takings by mont
 
 | Page | What's in it |
 |---|---|
+| [[Features]] | Every feature in detail, with screenshots |
 | [[Architecture]] | Deployment, API layers, the real-time event sequence, the double-booking race, demo mode, data model |
+| [[API]] | Every REST endpoint and the STOMP topics |
 | [[Deployment]] | Neon, Render and GitHub Pages step by step, repository variables, optional email receipts, troubleshooting |
 | [[Monitoring]] | Prometheus metrics, OpenTelemetry traces, and a local Prometheus, Grafana and Jaeger setup |
 | [[Scaling]] | Running several API copies, which jobs run once, and the k6 load test |
 | [[Development]] | Repository layout, running and testing locally, conventions, where to start reading |
+| [[Testing]] | What the 389 tests cover, the load test, and the accessibility and Lighthouse checks |
 
 ## At a glance
 
