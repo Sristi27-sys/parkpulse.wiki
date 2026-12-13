@@ -42,3 +42,10 @@ cd frontend && npx @lhci/cli@0.17.0 autorun  # Lighthouse budgets on that build 
   preset, median of 3 runs. Locally they score 0.99 for performance and 1.0 for accessibility,
   with LCP about 0.8–0.9 s; CI fails under 0.85 performance or 0.95 accessibility, or over the
   LCP, CLS, blocking-time or JavaScript budgets.
+
+## What I'd do next
+
+- Ingest real sensor data over MQTT, with Kafka as the backbone
+- Real charger telemetry (OCPP) instead of simulated EV sessions
+- A real payment gateway (in test mode) behind the checkout
+- Sign-in with an identity provider (OIDC) next to email and password
