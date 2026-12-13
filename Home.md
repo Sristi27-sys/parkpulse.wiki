@@ -44,5 +44,12 @@ pass, then the garage map, EV chargers, the forecast, an admin's takings by mont
 | App | Installable PWA that opens offline in demo mode |
 | Hosting | GitHub Pages · Render (Docker) · Neon PostgreSQL, all free tiers |
 
+## What I'd do next
+
+- Ingest real sensor data over MQTT, with Kafka as the backbone
+- Real charger telemetry (OCPP) instead of simulated EV sessions
+- A real payment gateway (in test mode) behind the checkout
+- Sign-in with an identity provider (OIDC) next to email and password
+
 Source: [github.com/Sristi27-sys/parkpulse](https://github.com/Sristi27-sys/parkpulse) ·
 Author: **Sristi Rajput**: [LinkedIn](https://www.linkedin.com/in/sristi-rajput) · [GitHub](https://github.com/Sristi27-sys)
