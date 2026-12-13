@@ -41,3 +41,10 @@ All endpoints are under `/api` and errors are RFC 9457 ProblemDetail.
 | GET | `/actuator/prometheus`, `/actuator/metrics` | Metrics, for an admin token or the `metrics` user (HTTP Basic, `METRICS_PASSWORD`) |
 
 STOMP endpoint `/ws` (native WebSocket): `/topic/levels/{levelId}/spaces` and `/topic/garages/{id}/summary`. Connect with `Authorization: Bearer <token>` in the STOMP CONNECT headers to also receive your booking alerts on `/user/queue/notifications` (the inbox is `GET /api/notifications`).
+
+## What I'd do next
+
+- Ingest real sensor data over MQTT, with Kafka as the backbone
+- Real charger telemetry (OCPP) instead of simulated EV sessions
+- A real payment gateway (in test mode) behind the checkout
+- Sign-in with an identity provider (OIDC) next to email and password
